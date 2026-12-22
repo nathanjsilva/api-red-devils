@@ -6,11 +6,10 @@ use App\Models\Championship;
 use App\Models\ChampionshipMatch;
 use App\Models\Player;
 use App\Models\User;
-use App\Services\ChampionshipAwardService;
-use App\Services\ChampionshipFixtureService;
-use App\Services\ChampionshipOddsService;
-use App\Services\ChampionshipStandingsService;
-use App\Services\ChampionshipValidationService;
+use App\Services\Championship\ChampionshipAwardService;
+use App\Services\Championship\ChampionshipFixtureService;
+use App\Services\Championship\ChampionshipOddsService;
+use App\Services\Championship\ChampionshipStandingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,7 +24,7 @@ class ChampionshipModuleTest extends TestCase
             $championship->teams()->create(['name' => $name]);
         }
         $championship->update(['status' => 'active', 'phase' => 'group']);
-        app(ChampionshipFixtureService::class)->generate($championship, app(ChampionshipValidationService::class));
+        app(ChampionshipFixtureService::class)->generate($championship);
         $this->assertCount(10, $championship->matches()->get());
         $this->assertCount(10, $championship->matches()->select('home_team_id', 'away_team_id')->get()->unique(fn ($m) => min($m->home_team_id, $m->away_team_id).'-'.max($m->home_team_id, $m->away_team_id)));
     }
@@ -89,7 +88,7 @@ class ChampionshipModuleTest extends TestCase
                 $ids[] = $participant->id;
             }
 
-return ['team_id' => $team->id, 'championship_player_ids' => $ids];
+            return ['team_id' => $team->id, 'championship_player_ids' => $ids];
         })->values()->all();
         $admin = User::factory()->create();
         $response = $this->actingAs($admin, 'sanctum')->postJson("/api/admin/championships/{$championship->id}/assignments", ['assignments' => $assignments]);
@@ -106,6 +105,6 @@ return ['team_id' => $team->id, 'championship_player_ids' => $ids];
         $this->assertTrue((bool) $championship->awardCategories()->where('type', 'vote')->firstOrFail()->voting_open);
         $closed = app(ChampionshipAwardService::class)->endVoting($championship);
         $this->assertGreaterThan(0, $closed);
-        $this->assertSame(0, $championship->awardCategories()->where('type','vote')->where('voting_open',true)->count());
+        $this->assertSame(0, $championship->awardCategories()->where('type', 'vote')->where('voting_open', true)->count());
     }
 }

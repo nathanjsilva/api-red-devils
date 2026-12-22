@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class ChampionshipAwardCategory extends Model
 {
@@ -19,6 +19,18 @@ class ChampionshipAwardCategory extends Model
     public function isAvailable(): bool
     {
         return (bool) $this->is_active;
+    }
+
+    /** Categoria votável, ativa, aberta e ainda não publicada. */
+    public function acceptsVotes(): bool
+    {
+        return $this->isAvailable() && $this->type === 'vote' && ! $this->published && $this->voting_open;
+    }
+
+    /** Regra do Xerifão: apenas defensores são elegíveis. */
+    public function isDefenderOnly(): bool
+    {
+        return str_contains(mb_strtolower($this->name), 'xerif');
     }
 
     public function championship()

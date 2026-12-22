@@ -24,6 +24,21 @@ class ChampionshipVoter extends Model
         'session_expires_at' => 'datetime',
     ];
 
+    public function hasActiveSession(): bool
+    {
+        return (bool) $this->session_expires_at?->isFuture();
+    }
+
+    public function isLocked(): bool
+    {
+        return (bool) $this->locked_until?->isFuture();
+    }
+
+    public function clearSession(): void
+    {
+        $this->forceFill(['session_token_hash' => null, 'session_expires_at' => null])->save();
+    }
+
     public function championship()
     {
         return $this->belongsTo(Championship::class);

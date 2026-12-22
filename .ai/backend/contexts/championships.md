@@ -1,6 +1,6 @@
 # Contexto da API — Campeonato
 
-Atualizado em 2026-10-23 com base em routes, controllers, Services, Models, migrations e testes atuais. Regras de domínio detalhadas estão em [regras-negocio-campeonato.md](../regras-negocio-campeonato.md); impacto e achados estão na [matriz](../matriz-dependencias.md).
+Atualizado em 2026-12-21 (revisão arquitetural) com base em routes, controllers, Services, Models, migrations e testes atuais. Regras de domínio detalhadas estão em [regras-negocio-campeonato.md](../regras-negocio-campeonato.md); impacto e achados estão na [matriz](../matriz-dependencias.md).
 
 ## Objetivo e fronteiras
 
@@ -10,22 +10,21 @@ ChampionshipPlayer é uma inscrição ligada a Player global, com tipo e Pedra l
 
 ## Arquivos principais
 
-- app/Http/Controllers/ChampionshipController.php — leituras públicas e várias operações administrativas protegidas pela rota.
+- app/Http/Controllers/ChampionshipController.php — leituras públicas, brasão e voto legado (Sanctum).
 - app/Http/Controllers/ChampionshipVoterController.php — cadastro, identificação, status e votos PIN.
+- app/Http/Controllers/Admin/ChampionshipController.php — criação, início, fixtures, playoffs, desempate, odds do campeonato, encerramento e publicação de prêmios.
+- app/Http/Controllers/Admin/ChampionshipRegistrationController.php — inscrições e formação das equipes.
+- app/Http/Controllers/Admin/ChampionshipTeamController.php — nome e brasão.
+- app/Http/Controllers/Admin/ChampionshipMatchController.php — resultado, eventos, participação e odds da partida.
+- app/Http/Controllers/Admin/ChampionshipUserController.php — vínculo usuário↔jogador (`User::linkToPlayer`).
 - app/Http/Controllers/Admin/ChampionshipVoterController.php — gestão administrativa de votantes.
-- app/Services/ChampionshipFixtureService.php — criação de confrontos.
-- app/Services/ChampionshipValidationService.php — validação do elenco para início/fixtures em draft.
-- app/Services/ChampionshipStandingsService.php — tabela e desempates.
-- app/Services/ChampionshipPlayoffService.php — snapshot e semifinais.
-- app/Services/ChampionshipStatisticsService.php — estatísticas derivadas dos jogos.
-- app/Services/ChampionshipOddsService.php — estimativas versionadas por partida.
-- app/Services/ChampionshipAwardService.php — seed de categorias, encerramento e consolidação.
-- app/Services/ChampionshipAuditService.php — log de operações selecionadas.
-- app/Models/Championship*.php — entidades específicas do módulo.
+- app/Http/Requests/Championship/* — validação de todas as entradas; `RegisterPlayerRequest`, `UpdateMatchRequest` e `StoreMatchEventRequest` produzem DTOs (`app/DTOs/Championship`).
+- app/Services/Championship/ — ChampionshipService (criação/início/visão geral), ChampionshipRegistrationService, ChampionshipValidationService, ChampionshipFixtureService, ChampionshipMatchService, ChampionshipPlayoffService (semifinais e avanço), ChampionshipStandingsService, ChampionshipTieBreakerService, ChampionshipStatisticsService, ChampionshipOddsService, ChampionshipAwardService (seed, encerramento, publicação), ChampionshipVotingService (regras de voto compartilhadas), ChampionshipVoterService (PIN e sessões), ChampionshipTeamService, ChampionshipAuditService.
+- app/Models/Championship*.php — entidades; predicados de domínio (`isDraft`, `isFinished`, `acceptsVotes`, `isDefenderOnly`, `winnerTeamId`, `hasActiveSession`...).
 - migrations 2026_10_19_* e 2026_10_21_000000_add_championship_voters.php; migration mais recente refina prêmios e versões de odds.
 - tests/Feature/ChampionshipModuleTest.php e tests/Feature/ChampionshipWorkflowTest.php.
 
-ChampionshipController é um desvio arquitetural existente: métodos de escrita ficam no controller raiz, mas todas as rotas administrativas estão dentro do grupo auth:sanctum + admin. Não confunda namespace com autorização efetiva.
+Regras violadas lançam `BusinessRuleException` (JSON `{message, error}` com o mesmo status de antes). Todas as rotas administrativas ficam no grupo auth:sanctum + admin.
 
 ## Rotas públicas
 

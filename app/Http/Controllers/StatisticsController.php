@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ComparePlayersRequest;
+use App\Http\Requests\Statistics\ComparePlayersRequest;
+use App\Http\Requests\Statistics\StatisticsFilterRequest;
+use App\Http\Resources\MatchPlayerStatisticsResource;
+use App\Http\Resources\PeladaSummaryResource;
 use App\Models\Pelada;
 use App\Models\Player;
-use App\Services\StatisticsService;
+use App\Services\Pelada\StatisticsService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,19 +17,9 @@ class StatisticsController extends Controller
 {
     public function __construct(private readonly StatisticsService $statistics) {}
 
-    public function playerInPelada($playerId, $peladaId)
+    public function playerInPelada(Player $player, Pelada $pelada): JsonResponse
     {
-        $player = Player::find($playerId);
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
-        $pelada = Pelada::find($peladaId);
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
-        $matchPlayer = $this->statistics->playerInPelada((int) $playerId, (int) $peladaId);
+        $matchPlayer = $this->statistics->playerInPelada($player->id, $pelada->id);
 
         if (! $matchPlayer) {
             return $this->errorResponse('Jogador não participou desta pelada.', 404);
@@ -35,33 +28,22 @@ class StatisticsController extends Controller
         return response()->json([
             'player' => $player,
             'pelada' => $pelada,
-            'statistics' => [
-                'goals' => $matchPlayer->goals,
-                'assists' => $matchPlayer->assists,
-                'goals_conceded' => $matchPlayer->goals_conceded,
-                'result' => $matchPlayer->result,
-                'goal_participation' => $matchPlayer->goals + $matchPlayer->assists,
-            ],
+            'statistics' => new MatchPlayerStatisticsResource($matchPlayer),
         ]);
     }
 
-    public function playerTotalStatistics($playerId)
+    public function playerTotalStatistics(Player $player): JsonResponse
     {
-        $player = Player::find($playerId);
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
         return response()->json([
             'player' => $player,
             'total_statistics' => $this->statistics->playerTotalStatistics($player),
         ]);
     }
 
-    public function playersOverview(Request $request)
+    public function playersOverview(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $filters['year'] = $filters['year'] ?? $this->statistics->currentYear();
+        $filters = $request->filters();
+        $filters['year'] ??= $this->statistics->currentYear();
 
         return response()->json([
             'reference_year' => $this->statistics->currentYear(),
@@ -71,34 +53,38 @@ class StatisticsController extends Controller
         ]);
     }
 
-    public function winsRanking(Request $request)
+    public function winsRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->winsRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Vitórias');
+        return $this->minimumMatchesRanking($request, 'winsRankingFull', 'Vitórias');
     }
 
-    public function goalsRanking(Request $request)
+    public function goalsRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->goalsRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Gols');
+        return $this->minimumMatchesRanking($request, 'goalsRankingFull', 'Gols');
     }
 
-    public function assistsRanking(Request $request)
+    public function assistsRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->assistsRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Assistências');
+        return $this->minimumMatchesRanking($request, 'assistsRankingFull', 'Assistências');
     }
 
-    public function goalParticipationRanking(Request $request)
+    public function goalParticipationsRanking(StatisticsFilterRequest $request): JsonResponse
+    {
+        return $this->minimumMatchesRanking($request, 'goalParticipationsRankingFull', 'Participações em Gols');
+    }
+
+    public function winRateRanking(StatisticsFilterRequest $request): JsonResponse
+    {
+        return $this->minimumMatchesRanking($request, 'winRateRankingFull', 'Aproveitamento');
+    }
+
+    public function goalkeepersRanking(StatisticsFilterRequest $request): JsonResponse
+    {
+        return $this->minimumMatchesRanking($request, 'goalkeepersRankingFull', 'Goleiros (Gols Sofridos)');
+    }
+
+    /** Ranking legado (ano corrente, sem filtros). */
+    public function goalParticipationRanking(Request $request): JsonResponse
     {
         return response()->json([
             'ranking_type' => 'Participações em Gols',
@@ -108,264 +94,152 @@ class StatisticsController extends Controller
         ]);
     }
 
-    public function goalParticipationsRanking(Request $request)
+    public function appearancesRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->goalParticipationsRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Participações em Gols');
-    }
-
-    public function winRateRanking(Request $request)
-    {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->winRateRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Aproveitamento');
-    }
-
-    public function appearancesRanking(Request $request)
-    {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
+        $filters = $request->filters();
+        $minimumOverride = $request->minimumMatchesOverride();
         $paginator = $this->statistics->appearancesRankingFull($filters, $this->perPage($request), $minimumOverride);
 
         return $this->rankingEnvelope($paginator, $filters, $minimumOverride ?? 0, 'Presenças');
     }
 
-    public function topScorerFrequencyRanking(Request $request)
+    public function topScorerFrequencyRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $paginator = $this->statistics->topScorerFrequencyRankingFull($filters, $this->perPage($request));
+        $filters = $request->filters();
 
-        return $this->rankingEnvelope($paginator, $filters, 0, 'Artilheiro da pelada');
+        return $this->rankingEnvelope($this->statistics->topScorerFrequencyRankingFull($filters, $this->perPage($request)), $filters, 0, 'Artilheiro da pelada');
     }
 
-    public function topAssisterFrequencyRanking(Request $request)
+    public function topAssisterFrequencyRanking(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $paginator = $this->statistics->topAssisterFrequencyRankingFull($filters, $this->perPage($request));
+        $filters = $request->filters();
 
-        return $this->rankingEnvelope($paginator, $filters, 0, 'Garçom da pelada');
+        return $this->rankingEnvelope($this->statistics->topAssisterFrequencyRankingFull($filters, $this->perPage($request)), $filters, 0, 'Garçom da pelada');
     }
 
-    public function goalkeepersRanking(Request $request)
+    public function peladaStatistics(Pelada $pelada): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $minimumOverride = $this->minimumMatchesOverride($request);
-        $paginator = $this->statistics->goalkeepersRankingFull($filters, $this->perPage($request), $minimumOverride);
-
-        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), 'Goleiros (Gols Sofridos)');
-    }
-
-    public function peladaStatistics($peladaId)
-    {
-        $pelada = Pelada::find($peladaId);
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
         return response()->json([
-            'pelada' => [
-                'id' => $pelada->id,
-                'date' => $pelada->date,
-                'location' => $pelada->location,
-                'qtd_times' => $pelada->qtd_times,
-                'qtd_jogadores_por_time' => $pelada->qtd_jogadores_por_time,
-                'qtd_goleiros' => $pelada->qtd_goleiros,
-            ],
+            'pelada' => (new PeladaSummaryResource($pelada))->withConfiguration(),
             'statistics' => $this->statistics->peladaStatistics($pelada),
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Novos endpoints (dashboard, jogador individual, comparação, goleiros,
-    | pelada enriquecida, evolução e forma recente).
-    |--------------------------------------------------------------------------
-    */
-
-    public function dashboard(Request $request): JsonResponse
+    public function dashboard(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
+        $filters = $request->filters();
 
-        return response()->json([
-            'data' => $this->statistics->dashboardOverview($filters),
-            'meta' => [
-                'filters' => $filters,
-                'generated_at' => now()->toDateTimeString(),
-            ],
-        ]);
+        return $this->dataEnvelope($this->statistics->dashboardOverview($filters), $filters);
     }
 
-    public function playerStatistics(Request $request, $playerId): JsonResponse
+    public function playerStatistics(StatisticsFilterRequest $request, Player $player): JsonResponse
     {
-        $player = Player::find($playerId);
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
+        $filters = $request->filters();
 
-        $filters = $this->filtersFromRequest($request);
-
-        return response()->json([
-            'data' => array_merge([
-                'player' => [
-                    'id' => $player->id,
-                    'name' => $player->name,
-                    'nickname' => $player->nickname,
-                    'position' => $player->position,
-                ],
-            ], $this->statistics->playerStatistics($player, $filters)),
-            'meta' => [
-                'filters' => $filters,
-                'generated_at' => now()->toDateTimeString(),
+        return $this->dataEnvelope([
+            'player' => [
+                'id' => $player->id,
+                'name' => $player->name,
+                'nickname' => $player->nickname,
+                'position' => $player->position,
             ],
-        ]);
+            ...$this->statistics->playerStatistics($player, $filters),
+        ], $filters);
     }
 
     public function comparePlayers(ComparePlayersRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
+        $filters = $request->filters();
         $playerIds = $request->validated('player_ids');
 
         return response()->json([
             'data' => $this->statistics->comparePlayers($playerIds, $filters),
-            'meta' => [
-                'filters' => $filters,
-                'player_ids' => $playerIds,
-            ],
+            'meta' => ['filters' => $filters, 'player_ids' => $playerIds],
         ]);
     }
 
-    public function goalkeepers(Request $request): JsonResponse
+    public function goalkeepers(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
+        $filters = $request->filters();
         $paginator = $this->statistics->goalkeepersOverview($filters, $this->perPage($request));
 
         return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters), 'Goleiros');
     }
 
-    public function goalkeeperStatistics(Request $request, $playerId): JsonResponse
+    public function goalkeeperStatistics(StatisticsFilterRequest $request, Player $player): JsonResponse
     {
-        $player = Player::find($playerId);
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
-        if ($player->position !== 'goleiro') {
+        if (! $player->isGoalkeeper()) {
             return $this->errorResponse('Jogador não é goleiro.', 422);
         }
 
-        $filters = $this->filtersFromRequest($request);
+        $filters = $request->filters();
 
-        return response()->json([
-            'data' => array_merge([
-                'player' => [
-                    'id' => $player->id,
-                    'name' => $player->name,
-                    'nickname' => $player->nickname,
-                ],
-            ], $this->statistics->goalkeeperStatistics($player, $filters)),
-            'meta' => [
-                'filters' => $filters,
-                'generated_at' => now()->toDateTimeString(),
-            ],
-        ]);
+        return $this->dataEnvelope([
+            'player' => ['id' => $player->id, 'name' => $player->name, 'nickname' => $player->nickname],
+            ...$this->statistics->goalkeeperStatistics($player, $filters),
+        ], $filters);
     }
 
-    public function matchStatistics($peladaId): JsonResponse
+    public function matchStatistics(Pelada $pelada): JsonResponse
     {
-        $pelada = Pelada::find($peladaId);
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
         return response()->json([
             'data' => $this->statistics->matchStatistics($pelada),
-            'meta' => [
-                'pelada_id' => $pelada->id,
-                'date' => $pelada->date,
-                'division' => $pelada->division,
-            ],
+            'meta' => ['pelada_id' => $pelada->id, 'date' => $pelada->date, 'division' => $pelada->division],
         ]);
     }
 
-    public function evolution(Request $request): JsonResponse
+    public function evolution(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $groupBy = in_array($request->query('group_by'), ['match', 'month', 'year'], true) ? $request->query('group_by') : 'match';
-        $limit = $request->query('limit') !== null ? (int) $request->query('limit') : null;
+        $filters = $request->filters();
+        $groupBy = $request->groupBy();
 
         return response()->json([
-            'data' => $this->statistics->evolution($groupBy, $filters, $limit),
-            'meta' => [
-                'group_by' => $groupBy,
-                'filters' => $filters,
-            ],
+            'data' => $this->statistics->evolution($groupBy, $filters, $request->limit()),
+            'meta' => ['group_by' => $groupBy, 'filters' => $filters],
         ]);
     }
 
-    public function peladasPerMonth(Request $request): JsonResponse
+    public function peladasPerMonth(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $limit = $request->query('limit') !== null ? (int) $request->query('limit') : null;
+        $filters = $request->filters();
 
         return response()->json([
-            'data' => $this->statistics->peladasPerMonth($filters, $limit),
-            'meta' => [
-                'filters' => $filters,
-            ],
+            'data' => $this->statistics->peladasPerMonth($filters, $request->limit()),
+            'meta' => ['filters' => $filters],
         ]);
     }
 
-    public function recentForm(Request $request): JsonResponse
+    public function recentForm(StatisticsFilterRequest $request): JsonResponse
     {
-        $filters = $this->filtersFromRequest($request);
-        $lastMatches = in_array((int) $request->query('last_matches', 5), [5, 10], true) ? (int) $request->query('last_matches', 5) : 5;
-        $limit = (int) $request->query('limit', 10);
-        $minimumOverride = $this->minimumMatchesOverride($request);
+        $filters = $request->filters();
+        $lastMatches = $request->lastMatches();
+        $limit = $request->limit(10);
 
         return response()->json([
-            'data' => $this->statistics->recentForm($lastMatches, $filters, $limit, $minimumOverride),
-            'meta' => [
-                'last_matches' => $lastMatches,
-                'limit' => $limit,
-                'filters' => $filters,
-            ],
+            'data' => $this->statistics->recentForm($lastMatches, $filters, $limit, $request->minimumMatchesOverride()),
+            'meta' => ['last_matches' => $lastMatches, 'limit' => $limit, 'filters' => $filters],
         ]);
     }
 
-    /**
-     * Extrai os filtros de período e divisão aceitos pelos endpoints de
-     * estatísticas (start_date, end_date, year, month, division) a partir da
-     * query string. `division` inválida (fora de quinta/sabado) é ignorada.
-     *
-     * @return array<string, string>
-     */
-    private function filtersFromRequest(Request $request): array
+    /** Rankings que aplicam mínimo de partidas (padrão do escopo ou `minimum_matches`). */
+    private function minimumMatchesRanking(StatisticsFilterRequest $request, string $method, string $label): JsonResponse
     {
-        $division = $request->query('division');
+        $filters = $request->filters();
+        $minimumOverride = $request->minimumMatchesOverride();
+        $paginator = $this->statistics->{$method}($filters, $this->perPage($request), $minimumOverride);
 
-        return array_filter([
-            'start_date' => $request->query('start_date'),
-            'end_date' => $request->query('end_date'),
-            'year' => $request->query('year'),
-            'month' => $request->query('month'),
-            'division' => in_array($division, ['quinta', 'sabado'], true) ? $division : null,
-        ], fn ($value) => $value !== null && $value !== '');
+        return $this->rankingEnvelope($paginator, $filters, $this->statistics->minimumMatchesForScope($filters, $minimumOverride), $label);
     }
 
-    private function minimumMatchesOverride(Request $request): ?int
+    private function dataEnvelope(array $data, array $filters): JsonResponse
     {
-        return $request->query('minimum_matches') !== null ? max(0, (int) $request->query('minimum_matches')) : null;
+        return response()->json([
+            'data' => $data,
+            'meta' => ['filters' => $filters, 'generated_at' => now()->toDateTimeString()],
+        ]);
     }
 
-    /**
-     * Envelope padrão (`data`/`meta`) dos rankings novos, preservando as
-     * informações de paginação do Laravel dentro de `meta`.
-     */
+    /** Envelope `data`/`meta` dos rankings, com a paginação dentro de `meta`. */
     private function rankingEnvelope(LengthAwarePaginator $paginator, array $filters, int $minimumMatches, string $label): JsonResponse
     {
         return response()->json([

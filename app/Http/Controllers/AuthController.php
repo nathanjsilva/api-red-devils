@@ -2,53 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\AuthResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(LoginRequest $request): AuthResource|JsonResponse
     {
-        $request->validate([
-            'username' => 'required|string',
-            'password' => 'required|string',
-        ]);
+        $user = User::where('username', $request->validated('username'))->first();
 
-        $user = User::where('username', $request->username)->first();
-
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
             return $this->errorResponse('Credenciais inválidas.', 401);
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        $authData = (object) [
-            'access_token' => $token,
+        return new AuthResource((object) [
+            'access_token' => $user->createToken('auth_token')->plainTextToken,
             'token_type' => 'Bearer',
             'user' => $user,
-        ];
-
-        return new AuthResource($authData);
+        ]);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Logout realizado com sucesso.']);
     }
 
-    public function me(Request $request)
+    public function me(Request $request): UserResource
     {
-        $user = $request->user();
-
-        if (! $user) {
-            return $this->errorResponse('Não autenticado.', 401);
-        }
-
-        return new UserResource($user);
+        return new UserResource($request->user());
     }
 }

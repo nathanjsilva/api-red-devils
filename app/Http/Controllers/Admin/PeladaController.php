@@ -3,41 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StorePeladaRequest;
-use App\Http\Requests\UpdatePeladaRequest;
+use App\Http\Requests\Pelada\StorePeladaRequest;
+use App\Http\Requests\Pelada\UpdatePeladaRequest;
 use App\Http\Resources\PeladaResource;
 use App\Models\Pelada;
+use Illuminate\Http\JsonResponse;
 
 class PeladaController extends Controller
 {
-    public function store(StorePeladaRequest $request)
+    public function store(StorePeladaRequest $request): PeladaResource
     {
-        $pelada = Pelada::create($request->validated());
-
-        return new PeladaResource($pelada);
+        return new PeladaResource(Pelada::create($request->validated()));
     }
 
-    public function update(UpdatePeladaRequest $request, $id)
+    public function update(UpdatePeladaRequest $request, Pelada $pelada): PeladaResource
     {
-        $pelada = Pelada::find($id);
-
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
         $pelada->update($request->validated());
 
         return new PeladaResource($pelada);
     }
 
-    public function destroy($id)
+    public function destroy(Pelada $pelada): JsonResponse
     {
-        $pelada = Pelada::find($id);
-
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
         $pelada->delete();
 
         return response()->json(['message' => 'Pelada deletada com sucesso.']);

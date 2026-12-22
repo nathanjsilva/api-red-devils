@@ -34,7 +34,7 @@ Esta matriz descreve dependências observadas no código em 2026-10-23. “Impac
 
 | ID / gravidade | Evidência e impacto | Recomendação futura, não implementada |
 |---|---|---|
-| A1 — Alta, segurança | bootstrap/app.php devolve o getMessage() original em error também para exceções HTTP 500. Mensagens de driver, consulta ou filesystem podem revelar detalhes internos ao cliente. | Para 5xx, registrar detalhes em log e devolver erro genérico; manter detalhes apenas em ambiente local. |
+| A1 — Resolvido (2026-12-21) | 5xx devolvia getMessage() no campo error. | bootstrap/app.php agora devolve mensagem genérica em `message` e `error` para 5xx (detalhe só com APP_DEBUG). Coberto por `ApiContractTest`. |
 | A2 — Alta, segurança condicional | AdminUserSeeder usa updateOrCreate com identificador e senha fixos no código. Se executado em ambiente acessível, recria uma credencial administrativa conhecida. O valor não é reproduzido aqui. | Receber segredo fora do código e impedir/condicionar o seeder de bootstrap em produção; validar rotação. |
 | A3 — Moderada, consistência | updateMatch aceita partidas já finalizadas/canceladas sem transição protegida. Após gerar playoffs, alterar jogo de grupo não recalcula standings_snapshot; a tabela pode divergir dos placares. | Definir política explícita para correções pós-snapshot: bloquear ou recalcular snapshot/chaveamento de forma transacional e auditada. |
 | A4 — Moderada, consistência | setParticipation substitui participações sem verificar eventos gravados. Um autor/assistente pode deixar de constar como participante enquanto o evento permanece. | Impedir remoção referenciada ou reconciliar eventos na mesma transação. |
@@ -48,7 +48,7 @@ Esta matriz descreve dependências observadas no código em 2026-10-23. “Impac
 - Novos campeonatos recebem 13 categorias ativas. Resenha do Campeonato e Inimigo do Gol foram desativadas por migration; registros antigos são preservados.
 - A formação atual atribui goleiros diretamente à equipe no cadastro da inscrição. Não foi encontrado endpoint ou Service operacional de sorteio. championship_goalkeeper_draws existe no schema, mas não participa das rotas consultadas.
 - Fixtures podem ser geradas em draft, com roster validado, ou em active/group. Iniciar não exige fixtures existentes.
-- Escritas de campeonato estão em ChampionshipController raiz, não em Admin namespace; middleware do grupo de rotas faz a proteção.
+- Escritas de campeonato estão nos controllers `Admin\Championship*` (revisão 2026-12-21); leituras públicas em ChampionshipController.
 - Existem testes Feature. O documento antigo que afirmava existir apenas tests/TestCase.php estava desatualizado e foi corrigido.
 
 ## Verificações recomendadas após mudanças

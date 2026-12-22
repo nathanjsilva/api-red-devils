@@ -14,12 +14,10 @@ use App\Models\ChampionshipVote;
 use App\Models\ChampionshipVoter;
 use App\Models\Player;
 use App\Models\User;
-use App\Services\ChampionshipAwardService;
-use App\Services\ChampionshipFixtureService;
-use App\Services\ChampionshipOddsService;
-use App\Services\ChampionshipPlayoffService;
-use App\Services\ChampionshipStandingsService;
-use App\Services\ChampionshipValidationService;
+use App\Services\Championship\ChampionshipAwardService;
+use App\Services\Championship\ChampionshipFixtureService;
+use App\Services\Championship\ChampionshipPlayoffService;
+use App\Services\Championship\ChampionshipStandingsService;
 use App\Support\ChampionshipE2EEnvironment;
 use Database\Seeders\ChampionshipE2ECleanup;
 use Database\Seeders\ChampionshipE2ESeeder;
@@ -44,7 +42,7 @@ class ChampionshipWorkflowTest extends TestCase
         $this->assertSame(13, ChampionshipAwardCategory::where('championship_id', $championshipId)->count());
         $this->assertSame(13, ChampionshipAwardCategory::where('championship_id', $championshipId)->available()->count());
         $this->assertSame(0, ChampionshipAwardCategory::where('championship_id', $championshipId)->where('is_active', false)->count());
-        $this->assertSame(13, ChampionshipAwardCategory::where('championship_id', $championshipId)->where('type', 'vote')->where('voting_open', true)->count());
+        $this->assertSame(11, ChampionshipAwardCategory::where('championship_id', $championshipId)->where('type', 'vote')->where('voting_open', true)->count());
         $this->assertSame(2, ChampionshipAwardCategory::where('championship_id', $championshipId)->where('type', 'statistic')->count());
     }
 
@@ -285,8 +283,8 @@ class ChampionshipWorkflowTest extends TestCase
         $this->postJson("/api/admin/championships/{$championship->id}/start")->assertOk();
         $service = app(ChampionshipFixtureService::class);
 
-        $service->generate($championship->fresh(), app(ChampionshipValidationService::class));
-        $service->generate($championship->fresh(), app(ChampionshipValidationService::class));
+        $service->generate($championship->fresh());
+        $service->generate($championship->fresh());
 
         $matches = $championship->matches()->where('phase', 'group')->get();
         $pairs = $matches->map(fn (ChampionshipMatch $match) => min($match->home_team_id, $match->away_team_id).'-'.max($match->home_team_id, $match->away_team_id));
@@ -632,7 +630,7 @@ class ChampionshipWorkflowTest extends TestCase
         $roster = $this->createCompleteRoster($championship, $teams);
         $this->actingAs($this->admin(), 'sanctum')->postJson("/api/admin/championships/{$championship->id}/assignments", ['assignments' => $roster['assignments']])->assertOk();
         $this->postJson("/api/admin/championships/{$championship->id}/start")->assertOk();
-        app(ChampionshipFixtureService::class)->generate($championship->fresh(), app(ChampionshipValidationService::class));
+        app(ChampionshipFixtureService::class)->generate($championship->fresh());
         app(ChampionshipAwardService::class)->seed($championship);
 
         $this->getJson("/api/championships/{$championship->id}")
@@ -649,6 +647,7 @@ class ChampionshipWorkflowTest extends TestCase
     public function test_voting_enforces_enrollment_self_vote_category_and_single_vote_rules(): void
     {
         [$championship] = $this->makeChampionship();
+        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         app(ChampionshipAwardService::class)->seed($championship);
         $voter = $this->createFieldParticipant($championship, 1, '1.1');
         $candidate = $this->createFieldParticipant($championship, 1, '1.2');
@@ -675,6 +674,7 @@ class ChampionshipWorkflowTest extends TestCase
     public function test_goalkeeper_and_xerifao_awards_enforce_candidate_eligibility(): void
     {
         [$championship, $teams] = $this->makeChampionship();
+        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         app(ChampionshipAwardService::class)->seed($championship);
         $voter = $this->createFieldParticipant($championship, 1, '1.1');
         $fieldCandidate = $this->createFieldParticipant($championship, 2, '2.1', 'atacante');
@@ -696,6 +696,7 @@ class ChampionshipWorkflowTest extends TestCase
     public function test_award_voting_closes_globally_and_published_results_are_consolidated(): void
     {
         [$championship] = $this->makeChampionship();
+        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         app(ChampionshipAwardService::class)->seed($championship);
         $voterA = $this->createFieldParticipant($championship, 1, '1.1');
         $voterB = $this->createFieldParticipant($championship, 1, '1.2');
@@ -707,19 +708,19 @@ class ChampionshipWorkflowTest extends TestCase
         $this->actingAs($userA, 'sanctum')->postJson("/api/championship-awards/{$category->id}/votes", ['candidate_id' => $winner->id])->assertCreated();
         $this->actingAs($userB, 'sanctum')->postJson("/api/championship-awards/{$category->id}/votes", ['candidate_id' => $winner->id])->assertCreated();
 
-        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         $this->actingAs($this->admin(), 'sanctum')->putJson("/api/admin/championships/{$championship->id}/awards/voting-state")->assertOk();
         $this->assertSame(0, $championship->awardCategories()->where('type', 'vote')->where('voting_open', true)->count());
 
         $published = $this->postJson("/api/admin/championships/{$championship->id}/awards/publish")->assertOk();
         $this->assertSame(100.0, (float) $category->fresh()->results()->where('winner_id', $winner->id)->value('percentage'));
         $this->assertTrue((bool) $category->fresh()->published);
-        $this->assertCount(15, $published->json());
+        $this->assertCount(13, $published->json());
     }
 
     public function test_simple_voter_registration_session_status_and_unique_category_votes(): void
     {
         [$championship] = $this->makeChampionship();
+        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         app(ChampionshipAwardService::class)->seed($championship);
         $voterParticipant = $this->createFieldParticipant($championship, 1, '1.1');
         $candidate = $this->createFieldParticipant($championship, 2, '2.1');
@@ -807,6 +808,7 @@ class ChampionshipWorkflowTest extends TestCase
     public function test_admin_can_relink_and_reset_voter_without_changing_existing_votes(): void
     {
         [$championship] = $this->makeChampionship();
+        $championship->update(['status' => 'finished', 'phase' => 'finished']);
         app(ChampionshipAwardService::class)->seed($championship);
         $first = $this->createFieldParticipant($championship, 1, '1.1');
         $second = $this->createFieldParticipant($championship, 1, '1.2');
@@ -974,7 +976,7 @@ class ChampionshipWorkflowTest extends TestCase
     private function completeGroupMatchesInTeamOrder(Championship $championship, Collection $teams): void
     {
         $championship->update(['status' => 'active', 'phase' => 'group']);
-        app(ChampionshipFixtureService::class)->generate($championship, app(ChampionshipValidationService::class));
+        app(ChampionshipFixtureService::class)->generate($championship);
         $positions = $teams->pluck('id')->flip();
 
         foreach ($championship->matches()->where('phase', 'group')->get() as $match) {

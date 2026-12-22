@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -36,5 +37,19 @@ class User extends Authenticatable
         return $this->profile === 'admin';
     }
 
-    public function player() { return $this->belongsTo(Player::class); }
+    /** Vincula (ou desvincula, com null) o usuário a um jogador ainda livre. */
+    public function linkToPlayer(?int $playerId): void
+    {
+        BusinessRuleException::when(
+            $playerId !== null && self::where('player_id', $playerId)->whereKeyNot($this->id)->exists(),
+            'Este jogador já está vinculado a outro usuário.',
+        );
+
+        $this->update(['player_id' => $playerId]);
+    }
+
+    public function player()
+    {
+        return $this->belongsTo(Player::class);
+    }
 }

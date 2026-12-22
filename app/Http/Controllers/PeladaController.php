@@ -2,39 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Division;
 use App\Http\Resources\PeladaResource;
 use App\Models\Pelada;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PeladaController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): AnonymousResourceCollection
     {
         return PeladaResource::collection(
-            Pelada::with('matchPlayers')
-                ->when($this->divisionFromRequest($request), fn ($query, $division) => $query->where('division', $division))
-                ->orderBy('date', 'desc')
-                ->paginate($this->perPage($request))
+            $this->queryForDivision($request)->orderBy('date', 'desc')->paginate($this->perPage($request))
         );
     }
 
-    public function show($id)
+    public function show(Pelada $pelada): PeladaResource
     {
-        $pelada = Pelada::with('matchPlayers')->find($id);
-
-        if (! $pelada) {
-            return $this->errorResponse('Pelada não encontrada.', 404);
-        }
-
-        return new PeladaResource($pelada);
+        return new PeladaResource($pelada->load('matchPlayers'));
     }
 
-    public function byDate(Request $request, $date)
+    public function byDate(Request $request, string $date): AnonymousResourceCollection|JsonResponse
     {
-        $peladas = Pelada::whereDate('date', $date)
-            ->when($this->divisionFromRequest($request), fn ($query, $division) => $query->where('division', $division))
-            ->with('matchPlayers')
-            ->get();
+        $peladas = $this->queryForDivision($request)->whereDate('date', $date)->get();
 
         if ($peladas->isEmpty()) {
             return $this->errorResponse('Nenhuma pelada encontrada para esta data.', 404);
@@ -43,15 +35,10 @@ class PeladaController extends Controller
         return PeladaResource::collection($peladas);
     }
 
-    /**
-     * `division` opcional (quinta|sabado) para filtrar as listagens. Valor
-     * fora desse conjunto é ignorado silenciosamente, mesmo padrão tolerante
-     * usado nos filtros de `StatisticsController`.
-     */
-    private function divisionFromRequest(Request $request): ?string
+    /** `division` opcional (quinta|sabado); valor inválido é ignorado. */
+    private function queryForDivision(Request $request): Builder
     {
-        $division = $request->query('division');
-
-        return in_array($division, ['quinta', 'sabado'], true) ? $division : null;
+        return Pelada::with('matchPlayers')
+            ->when(Division::fromQuery($request->query('division')), fn (Builder $query, Division $division) => $query->where('division', $division->value));
     }
 }

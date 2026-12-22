@@ -16,7 +16,7 @@ flowchart LR
   Routes["Laravel routes/api.php"]
   Auth{"Rota exige Sanctum?"}
   Admin{"Rota exige perfil admin?"}
-  Validate["Validação<br/>Form Request ou inline"]
+  Validate["Validação<br/>Form Request"]
   Controller["Controller"]
   Service["Service de domínio<br/>quando existe"]
   Eloquent["Eloquent Models"]
@@ -53,9 +53,9 @@ flowchart LR
 
 - Services são usados em lógica de vários passos, transacional ou agregada; CRUD simples pode acessar Eloquent direto.
 - Não há Repository, Policy/Gate nem eventos/jobs de domínio customizados confirmados.
-- O fluxo do campeonato é uma exceção à convenção de controller: leituras públicas e escritas administrativas ficam em ChampionshipController; a proteção das escritas vem da rota.
+- Campeonato: leituras públicas em ChampionshipController; escritas nos controllers `Admin\Championship*`, que delegam aos Services de `App\Services\Championship`.
 - A votação por PIN não usa token Sanctum. Ela apresenta um token de sessão próprio no cabeçalho X-Championship-Voter-Session.
-- Respostas de exceção são configuradas em bootstrap/app.php. Respostas 5xx hoje incluem a mensagem original no campo error; ver achado A1 na matriz.
+- Respostas de exceção são configuradas em bootstrap/app.php; regras violadas lançam `BusinessRuleException`; 5xx não expõe detalhes internos.
 
 ## B. Módulos e relações entre módulos
 
@@ -192,7 +192,7 @@ O serviço permite gerar fixtures em draft (depois de validar a configuração) 
 sequenceDiagram
   actor Admin
   participant UI as AdminChampionshipView
-  participant API as ChampionshipController
+  participant API as Admin\ChampionshipMatchController
   participant DB as MySQL
   participant Table as ChampionshipStandingsService
 
@@ -234,7 +234,7 @@ Gols contra contam para o placar do adversário e não para o total de gols do a
 sequenceDiagram
   actor Admin
   participant UI as AdminChampionshipView
-  participant API as ChampionshipController
+  participant API as Admin\ChampionshipMatchController e Admin\ChampionshipController
   participant Odds as ChampionshipOddsService
   participant DB as MySQL
   participant Public as ChampionshipView
@@ -263,7 +263,7 @@ sequenceDiagram
   participant UI as ChampionshipVoterPanel
   participant AdminUI as AdminChampionshipView
   participant API as ChampionshipVoterController
-  participant AdminAPI as ChampionshipController
+  participant AdminAPI as Admin\ChampionshipController
   participant DB as MySQL
 
   Participante->>UI: Escolhe inscrição e cadastra PIN de 6 dígitos

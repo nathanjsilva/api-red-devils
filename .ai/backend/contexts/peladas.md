@@ -7,7 +7,7 @@
 - `app/Http/Controllers/PeladaController.php` (leitura pública: `index` paginado, `show`, `byDate`)
 - `app/Http/Controllers/Admin/PeladaController.php` (escrita: `store`, `update`, `destroy`)
 - `app/Models/Pelada.php` (usa `SoftDeletes`)
-- `app/Http/Requests/StorePeladaRequest.php`, `UpdatePeladaRequest.php`
+- `app/Http/Requests/Pelada/StorePeladaRequest.php`, `UpdatePeladaRequest.php` (base comum `PeladaRequest`; dia da semana via `App\Enums\Division::matchesDate`)
 - `app/Http/Resources/PeladaResource.php`
 - `database/migrations/2026_03_18_123000_create_peladas_table.php`, `2026_07_12_130000_add_soft_deletes_to_players_and_peladas_tables.php`
 - `database/factories/PeladaFactory.php`

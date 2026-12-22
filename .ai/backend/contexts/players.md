@@ -5,7 +5,7 @@
 - `app/Http/Controllers/PlayerController.php` (leitura pública: `index` paginado, `show`)
 - `app/Http/Controllers/Admin/PlayerController.php` (escrita: `store`, `update`, `destroy`)
 - `app/Models/Player.php` (usa `SoftDeletes`)
-- `app/Http/Requests/AdminStorePlayerRequest.php`, `UpdatePlayerRequest.php`
+- `app/Http/Requests/Pelada/StorePlayerRequest.php`, `UpdatePlayerRequest.php` (posição validada por `App\Enums\PlayerPosition`)
 - `app/Http/Resources/PlayerResource.php`
 - `database/migrations/2026_03_18_122000_create_players_table.php`, `2026_07_12_130000_add_soft_deletes_to_players_and_peladas_tables.php`
 - `database/factories/PlayerFactory.php`

@@ -1,45 +1,41 @@
 # LEIA-ME — Regras de trabalho no backend
 
-Leia este documento antes de alterar app/, routes/, database/, config/ ou bootstrap/. A prioridade é a solicitação explícita atual, seguida pelas regras gerais em ../ai-rules.md, contextos e implementação existente.
+Leia antes de alterar app/, routes/, database/, config/ ou bootstrap/. Prioridade: solicitação explícita atual → ../ai-rules.md → este arquivo, [architecture.md](architecture.md) e [coding-standards.md](coding-standards.md) → implementação existente.
 
 ## Arquitetura confirmada
 
-- API Laravel 11 em api-red-devils; o frontend é o repositório app-red-devils e consome HTTP.
-- Rotas da API estão em routes/api.php e recebem o prefixo /api pelo bootstrap.
-- Escritas e gestão ficam no grupo auth:sanctum + admin. Leitura pública permanece fora dele.
-- O fluxo típico usa Controller, Service quando a lógica é multi-etapa/compartilhada/transacional e Eloquent.
-- Não há Repository, Policy ou Gate confirmado.
+- API Laravel 11 (api-red-devils); frontend separado (app-red-devils) consome HTTP.
+- Rotas em routes/api.php com prefixo /api e route model binding.
+- Fluxo: rota → middleware → Form Request (→ DTO) → Controller → Service → Model → Resource/JSON.
+- Contextos: Pelada (`App\Services\Pelada`) e Championship (`App\Services\Championship`).
+- Não há Repository, Policy ou Gate (decisão: sem ponto de variação real).
 
-## Convenções para código novo
+## Convenções obrigatórias
 
-1. Adicione rotas conforme o nível de acesso correto; nunca crie escrita administrativa fora do grupo protegido.
-2. Use controllers em App\Http\Controllers\Admin para novas operações de escrita/admin. ChampionshipController é uma exceção legada: suas escritas já são protegidas no grupo admin.
-3. Prefira Form Request para validações reutilizáveis ou extensas. Parte do Auth e do Campeonato usa validação inline; não trate essa exceção como obrigação para módulos novos.
-4. Use JsonResource para models/coleções que já têm Resource correspondente. O Campeonato retorna JSON direto em vários métodos; confirme o contrato antes de mudar.
-5. Para operações simples, controller pode acessar Model diretamente. Use Service para regra multi-etapa, compartilhada, agregada ou transacional.
-6. Use paginação em novas listagens públicas/admin. Algumas coleções existentes, como campeonatos, categorias e rankings do campeonato, não são paginadas.
-7. Mensagens visíveis e de validação devem estar em português.
-8. Use transação para gravar vários registros que precisam permanecer consistentes.
-9. Player e Pelada usam SoftDeletes. Não use forceDelete sem autorização explícita; considere também o efeito de ocultar relações e estatísticas em consultas comuns.
-10. MatchPlayer.result é obrigatório e é a única fonte de resultado. is_winner existe só como campo derivado em MatchPlayerResource.
-11. Não execute migrations que alterem dados nem comandos destrutivos no banco sem autorização. Nunca use migrate:fresh, rollback ou dados de produção para testes.
-12. Leia o context listado em ../feature-index.md e a matriz de matriz-dependencias.md antes de mudar regra ou persistência.
+1. Escrita/gestão apenas em `App\Http\Controllers\Admin`, sob `auth:sanctum` + `admin`.
+2. Toda validação em Form Request (`app/Http/Requests/<Contexto>`); nenhuma validação inline.
+3. Regra de negócio no Service; regra violada lança `BusinessRuleException` (nunca `abort()` em Service).
+4. Use route model binding; o 404 pt-BR é centralizado em bootstrap/app.php.
+5. Serialização reaproveitável via Resource; preserve os contratos já consumidos pelo frontend.
+6. Paginação em novas listagens (`Controller::perPage`).
+7. Mensagens ao usuário em português.
+8. Gravações multi-registro em `DB::transaction` dentro do Service.
+9. Player e Pelada usam SoftDeletes; nunca `forceDelete` sem autorização.
+10. `MatchPlayer.result` é obrigatório e única fonte de resultado; `is_winner` é derivado.
+11. Não execute migrations destrutivas nem use dados de produção em testes.
+12. Leia o context em ../feature-index.md e a [matriz](matriz-dependencias.md) antes de mudar regra ou persistência.
 
 ## Formatos de resposta e erros
 
-Controller::errorResponse e Controller::perPage são helpers disponíveis. Exceções da API são transformadas em JSON em bootstrap/app.php. Alguns endpoints retornam Resource/paginator, outros arrays ou modelos diretos.
-
-O renderer atual inclui mensagem de exceção no campo error mesmo para 5xx. Consulte o achado A1 em matriz-dependencias.md; não divulgue mensagens internas em novos logs, respostas de erro ou documentação.
+Erros sempre `{message, error}` (+ `errors` em validação). Status: 422 validação/regra, 401 sem autenticação, 403 sem permissão, 404 recurso, 409 conflito de votante, 429 bloqueio, 500 genérico sem detalhes internos (fora de `APP_DEBUG`). Detalhes em [architecture.md](architecture.md#fluxo-de-erros).
 
 ## Migrations
 
-- Preserve migrations já aplicadas; use nova migration aditiva para evolução de schema.
-- Migrations do projeto usam MySQL e há operações ALTER TABLE com sintaxe MySQL. SQLite não é compatível com todas as migrations existentes.
-- Verifique índices e FKs, mas não presuma que o banco impõe relações compostas de mesmo campeonato; parte da integridade está nas validações do controller/service.
-- Não registre tokens, PINs, hashes ou credenciais em texto em documentação.
+- Preserve migrations aplicadas; evolua com nova migration aditiva.
+- MySQL obrigatório (há `ALTER TABLE ... MODIFY`); SQLite não suporta todas.
+- O banco não impõe todas as relações compostas de mesmo campeonato; os Services validam.
+- Não registre tokens, PINs, hashes ou credenciais em documentação.
 
 ## Verificações de alteração
 
-Antes de concluir mudança de API, compare rota, validação, autorização, controller, Service, Model, migration, serialização, frontend consumidor e testes correspondentes. Atualize o context afetado e a matriz quando regra, contrato ou efeito colateral mudar.
-
-A suíte Feature existe em tests/Feature. Não foi executada durante a auditoria documental; infraestrutura de teste está configurada para MySQL em phpunit.xml.
+Antes de concluir: rota, Form Request, controller, Service, Model, migration, Resource, frontend consumidor e testes. Rode `docker compose exec app php vendor/bin/phpunit` (requer banco `laravel_testing`; `phpunit.xml` habilita `CHAMPIONSHIPS_ENABLED`). Atualize o context e a matriz quando regra, contrato ou efeito colateral mudar.

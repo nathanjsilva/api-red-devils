@@ -10,6 +10,16 @@ class Championship extends Model
 
     protected $casts = ['goalkeeper_rule_enabled' => 'boolean', 'standings_snapshot' => 'array'];
 
+    public function isDraft(): bool
+    {
+        return $this->status === 'draft';
+    }
+
+    public function isFinished(): bool
+    {
+        return $this->status === 'finished';
+    }
+
     public function teams()
     {
         return $this->hasMany(ChampionshipTeam::class);

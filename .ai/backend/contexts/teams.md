@@ -2,10 +2,12 @@
 
 ## Arquivos envolvidos
 
-- `app/Http/Controllers/TeamController.php` — leitura pública (fields/players/organized/players-with-statistics)
+- `app/Http/Controllers/TeamController.php` — leitura pública (fields/players/organized/players-with-statistics), delega a `app/Services/Pelada/PeladaLineupService.php`
 - `app/Http/Controllers/Admin/TeamController.php` — escrita: `organizeManual`, `organizeAutomatic`
-- `app/Services/TeamOrganizerService.php` — lógica de negócio compartilhada pelos dois fluxos
-- `app/Exceptions/InsufficientGoalkeepersException.php`, `InsufficientFieldPlayersException.php`
+- `app/Services/Pelada/TeamOrganizerService.php` — lógica de negócio compartilhada pelos dois fluxos (inclui validação de jogadores inexistentes/removidos e mistura goleiro×linha, 400)
+- `app/Http/Requests/Pelada/OrganizeTeamsManualRequest.php`, `OrganizeTeamsAutomaticRequest.php`
+- `app/Http/Resources/PlayerSummaryResource.php`, `GoalPositionResource.php`, `PeladaSummaryResource.php`, `MatchPlayerStatisticsResource.php` — formatos reaproveitados das respostas
+- `app/Exceptions/InsufficientGoalkeepersException.php`, `InsufficientFieldPlayersException.php` (estendem `BusinessRuleException`, status 400)
 - `app/Models/Team.php`, `TeamPlayer.php`, `GoalPosition.php`, `Pelada.php`, `Player.php`
 - `database/migrations/2026_03_18_125000_create_teams_table.php`, `..._create_team_players_table.php`, `2026_08_19_120000_create_goal_positions_table.php`
 - `tests/Feature/TeamOrganizerGoalkeeperTest.php`
@@ -25,7 +27,7 @@ As rotas de leitura são públicas (mudança do refactor de arquitetura); as de 
 
 ## Duas lógicas de organização — agora compartilham `TeamOrganizerService`
 
-1. **Manual** (`organizeManual`): o cliente já decidiu quem vai em cada time (`team_assignments: [{ team_number, player_ids }]`). O controller valida (inclusive que todos os `player_ids` existem), e delega a criação para o Service.
+1. **Manual** (`organizeManual`): o cliente já decidiu quem vai em cada time (`team_assignments: [{ team_number, player_ids }]`). O Form Request valida a estrutura; o Service verifica jogadores existentes (não removidos) e vagas corretas antes de criar.
 2. **Automática** (`organizeAutomatic`): recebe só uma lista `player_ids` e o `TeamOrganizerService` distribui — primeiro goleiros, depois jogadores de linha.
 
 As duas continuam sendo fluxos **diferentes** (não foram unificadas em uma única rota — são casos de uso legítimos e distintos), mas agora compartilham, via `TeamOrganizerService`:

@@ -3,6 +3,7 @@
 ## Arquivos envolvidos
 
 - `app/Http/Controllers/AuthController.php`
+- `app/Http/Requests/Auth/LoginRequest.php`
 - `app/Models/User.php`
 - `app/Http/Middleware/AdminMiddleware.php`
 - `app/Http/Resources/AuthResource.php`, `UserResource.php`

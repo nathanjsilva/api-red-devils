@@ -20,7 +20,7 @@ Os controllers comuns de escrita ficam em app/Http/Controllers/Admin:
 - TeamController — organização de times.
 - ChampionshipVoterController — gestão dos cadastros de votação PIN.
 
-Exceção existente: ChampionshipController fica em app/Http/Controllers e implementa algumas leituras públicas e operações administrativas. As operações de escrita desse controller continuam no grupo protegido de routes/api.php. Não determine autorização apenas pelo namespace.
+Desde 2026-12-21 todas as escritas do campeonato estão em controllers `Admin\Championship*`. Única rota não-admin com escrita: voto legado (`ChampionshipController::vote`, só `auth:sanctum`). Não determine autorização apenas pelo namespace.
 
 ## Criação de usuário admin e riscos conhecidos
 
@@ -42,4 +42,4 @@ A sessão PIN do campeonato é separada: token aleatório é mantido no sessionS
 2. Confira User, migrations de users e frontend router/types. O backend atualmente só confirma profile admin no schema de migrations.
 3. Mudança de acesso afeta autorização, contrato de erro, interceptor Axios e navegação.
 4. Preserve rotas de escrita sob auth:sanctum + admin, salvo mudança explicitamente autorizada e revisada de ponta a ponta.
-5. Para nova operação administrativa, use controller Admin namespace como convenção; trate ChampionshipController como exceção existente, não como padrão.
+5. Para nova operação administrativa, use controller em `App\Http\Controllers\Admin` com Form Request e Service.

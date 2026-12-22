@@ -6,7 +6,7 @@
 
 - `app/Http/Controllers/Admin/MatchPlayerController.php` (`store`, `update`, `destroy`, `upsertByPlayerAndPelada`) — único controller de match-players, todas as rotas exigem admin
 - `app/Models/MatchPlayer.php`
-- `app/Http/Requests/StoreMatchPlayerRequest.php`, `UpdateMatchPlayerRequest.php`
+- `app/Http/Requests/Pelada/StoreMatchPlayerRequest.php`, `UpdateMatchPlayerRequest.php` (mensagens compartilhadas em `MatchPlayerMessages`)
 - `app/Http/Resources/MatchPlayerResource.php`
 - `database/migrations/2026_03_18_124000_create_match_players_table.php`, `2026_04_30_120000_add_goalkeeper_goal_support_comments_to_match_players_table.php`, `2026_07_12_130100_consolidate_result_column_on_match_players_table.php`
 

@@ -11,15 +11,15 @@ O Red Devils é uma SPA Vue que consome uma API REST Laravel. O backend administ
 | API | PHP `^8.2`, Laravel `^11.31`, Sanctum `^4.1`, MySQL | `api-red-devils/routes/api.php`, `bootstrap/app.php` |
 | Frontend | Vue `^3.5.13`, Pinia `^3.0.3`, Vue Router `^4.5.1`, Axios `^1.11.0`, Bootstrap `^5.3.7`, Chart.js `^4.5.0`, Vite `^6.3.5`, Vitest `^3.2.4` | `app-red-devils/src/main.js`, `src/router/index.js` |
 | Transporte | JSON por HTTP; Axios no frontend | `app-red-devils/src/services/api.ts` |
-| Arquivos | Brasões salvos no disk `public` do Laravel | `ChampionshipController::uploadCrest` e `showCrest` |
+| Arquivos | Brasões salvos no disk `public` do Laravel | `ChampionshipTeamService` (`Admin\ChampionshipTeamController`) e `ChampionshipController::showCrest` |
 
 As versões são faixas declaradas em `composer.json` e `package.json`, não uma afirmação sobre o estado de produção. O backend usa MySQL; há migrations com SQL MySQL específico. O frontend não tem SSR. Não foram encontradas integrações de negócio externas, eventos ou jobs customizados. Tabelas Laravel de cache e filas não provam uso de jobs.
 
 ## Arquitetura e limites
 
-Fluxo HTTP típico: rota → middleware de autenticação/autorização → validação → controller → service ou Eloquent → Resource ou JSON direto. Não há Repository, Policies ou Gates. Services concentram operações com vários passos, cálculos reutilizados e transações; CRUD simples costuma ficar no controller.
+Fluxo HTTP: rota (route model binding) → middleware → Form Request (→ DTO) → controller → Service → Eloquent → Resource ou JSON. Não há Repository, Policies ou Gates. Regras de negócio ficam nos Services de `App\Services\Pelada` e `App\Services\Championship`; CRUD trivial pode usar Eloquent no controller. Detalhes em [architecture.md](architecture.md).
 
-Há exceções reais à convenção: `ChampionshipController` contém leituras públicas e escritas administrativas, embora as escritas estejam protegidas pelo grupo admin. Parte da validação de campeonato é inline no controller, em vez de Form Request. As respostas do campeonato são JSON direto, sem Resources próprios.
+O campeonato mantém respostas JSON de models (sem Resources próprios) para preservar o contrato do frontend. Leitura pública fica em `ChampionshipController`; administração dividida em `Admin\Championship*Controller`.
 
 No frontend, as views chamam services Axios; eles não substituem validações do backend. `src/services/api.ts` injeta o token Sanctum do `localStorage`, usa timeout de 30 segundos e centraliza toasts HTTP. Votação por PIN usa sessão independente de Sanctum no cabeçalho `X-Championship-Voter-Session`.
 

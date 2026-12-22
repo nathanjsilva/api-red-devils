@@ -5,24 +5,17 @@ namespace App\Http\Controllers;
 use App\Http\Resources\PlayerResource;
 use App\Models\Player;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PlayerController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return PlayerResource::collection(
-            Player::orderBy('name')->paginate($this->perPage($request))
-        );
+        return PlayerResource::collection(Player::orderBy('name')->paginate($this->perPage($request)));
     }
 
-    public function show($id)
+    public function show(Player $player): PlayerResource
     {
-        $player = Player::find($id);
-
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
         return new PlayerResource($player);
     }
 }

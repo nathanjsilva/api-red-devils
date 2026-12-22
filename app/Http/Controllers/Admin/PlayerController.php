@@ -3,41 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\AdminStorePlayerRequest;
-use App\Http\Requests\UpdatePlayerRequest;
+use App\Http\Requests\Pelada\StorePlayerRequest;
+use App\Http\Requests\Pelada\UpdatePlayerRequest;
 use App\Http\Resources\PlayerResource;
 use App\Models\Player;
+use Illuminate\Http\JsonResponse;
 
 class PlayerController extends Controller
 {
-    public function store(AdminStorePlayerRequest $request)
+    public function store(StorePlayerRequest $request): PlayerResource
     {
-        $player = Player::create($request->validated());
-
-        return new PlayerResource($player);
+        return new PlayerResource(Player::create($request->validated()));
     }
 
-    public function update(UpdatePlayerRequest $request, $id)
+    public function update(UpdatePlayerRequest $request, Player $player): PlayerResource
     {
-        $player = Player::find($id);
-
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
         $player->update($request->validated());
 
         return new PlayerResource($player);
     }
 
-    public function destroy($id)
+    public function destroy(Player $player): JsonResponse
     {
-        $player = Player::find($id);
-
-        if (! $player) {
-            return $this->errorResponse('Jogador não encontrado.', 404);
-        }
-
         $player->delete();
 
         return response()->json(['message' => 'Jogador deletado com sucesso.']);

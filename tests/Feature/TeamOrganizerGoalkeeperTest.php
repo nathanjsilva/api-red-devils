@@ -8,7 +8,7 @@ use App\Models\GoalPosition;
 use App\Models\Pelada;
 use App\Models\Player;
 use App\Models\Team;
-use App\Services\TeamOrganizerService;
+use App\Services\Pelada\TeamOrganizerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

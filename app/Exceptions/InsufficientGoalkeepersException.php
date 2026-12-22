@@ -2,22 +2,10 @@
 
 namespace App\Exceptions;
 
-use Exception;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-
-class InsufficientGoalkeepersException extends Exception
+class InsufficientGoalkeepersException extends BusinessRuleException
 {
     public function __construct(string $message = 'Número insuficiente de goleiros.')
     {
-        parent::__construct($message);
-    }
-
-    public function render(Request $request): JsonResponse
-    {
-        return response()->json([
-            'message' => $this->getMessage(),
-            'error' => $this->getMessage(),
-        ], 400);
+        parent::__construct($message, 400);
     }
 }

@@ -3,8 +3,8 @@
 ## Arquivos envolvidos
 
 - `app/Http/Controllers/StatisticsController.php` — fino, delega tudo para `StatisticsService`
-- `app/Services/StatisticsService.php` — toda a lógica de cálculo/consulta
-- `app/Http/Requests/ComparePlayersRequest.php` — valida `players/compare`
+- `app/Services/Pelada/StatisticsService.php` — toda a lógica de cálculo/consulta (rankings legados `winsRanking/goalsRanking/assistsRanking(int)` sem uso foram removidos)
+- `app/Http/Requests/Statistics/StatisticsFilterRequest.php` — filtros tolerantes (start_date, end_date, year, month, division, minimum_matches, limit, group_by, last_matches); `ComparePlayersRequest.php` o estende e valida `players/compare`
 - `app/Models/MatchPlayer.php`, `Pelada.php`, `Player.php`, `Team.php`, `TeamPlayer.php`
 - `routes/api.php` (grupo `Route::prefix('statistics')`, **rotas públicas**, sem `auth:sanctum`)
 - `tests/Feature/StatisticsTest.php` — testes de cálculo, ranking, desempate e filtros
