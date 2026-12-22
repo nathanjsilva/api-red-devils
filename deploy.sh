@@ -63,7 +63,10 @@ restore_runtime_permissions() {
   local gitignore_file
 
   while IFS= read -r -d '' gitignore_file; do
-    run_privileged chown "$DEPLOY_UID:$DEPLOY_GID" "$gitignore_file" "$(dirname "$gitignore_file")"
+    # Dono = usuario de deploy (git reset); grupo 33 = www-data no container, para o PHP continuar gravando.
+    run_privileged chown "$DEPLOY_UID:$DEPLOY_GID" "$gitignore_file"
+    run_privileged chown "$DEPLOY_UID:33" "$(dirname "$gitignore_file")"
+    run_privileged chmod g+rwx "$(dirname "$gitignore_file")"
   done < <(find storage bootstrap/cache -type f -name .gitignore -print0)
 }
 

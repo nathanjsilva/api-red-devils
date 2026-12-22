@@ -36,9 +36,11 @@ jobs:
 
               while IFS= read -r -d '' gitignore_file; do
                 if [ "$(id -u)" -eq 0 ]; then
-                  chown "$(id -u):$(id -g)" "$gitignore_file" "$(dirname "$gitignore_file")"
+                  chown "$(id -u):$(id -g)" "$gitignore_file"
+                  chown "$(id -u):33" "$(dirname "$gitignore_file")" && chmod g+rwx "$(dirname "$gitignore_file")"
                 elif sudo -n true >/dev/null 2>&1; then
-                  sudo -n chown "$(id -u):$(id -g)" "$gitignore_file" "$(dirname "$gitignore_file")"
+                  sudo -n chown "$(id -u):$(id -g)" "$gitignore_file"
+                  sudo -n chown "$(id -u):33" "$(dirname "$gitignore_file")" && sudo -n chmod g+rwx "$(dirname "$gitignore_file")"
                 else
                   echo "Nao foi possivel obter permissao para preparar storage e bootstrap/cache."
                   return 1
